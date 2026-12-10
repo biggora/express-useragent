@@ -7,6 +7,7 @@ import useragent from '../src/index';
  * - Bug #152: TikTok WebView not falsely flagged as bot
  * - Bug #80: Android Browser not falsely detected as Safari
  * - Bug #99: Yandex Browser (YaBrowser / Yowser) not detected as Chrome
+ * - Bug #213: Motorola Edge device names not detected as Microsoft Edge
  */
 
 describe('Bug #104: isSamsung correctly set for Samsung devices', () => {
@@ -168,5 +169,67 @@ describe('Bug #99: Yandex Browser (YaBrowser / Yowser) not detected as Chrome', 
     expect(agent.browser).toBe('Chrome');
     expect(agent.isChrome).toBe(true);
     expect(agent.isYaBrowser).toBe(false);
+  });
+});
+
+describe('Bug #213: Motorola Edge device names not detected as Microsoft Edge', () => {
+  it('detects Chrome on a Motorola Edge phone as Chrome', () => {
+    const source =
+      'Mozilla/5.0 (Linux; Android 14; motorola edge 50 pro) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36';
+
+    const agent = useragent.parse(source);
+
+    expect(agent.browser).toBe('Chrome');
+    expect(agent.version).toBe('142.0.0.0');
+    expect(agent.isEdge).toBe(false);
+    expect(agent.isChrome).toBe(true);
+  });
+
+  it('detects Samsung Internet on a Razer Edge phone as Chrome', () => {
+    const source =
+      'Mozilla/5.0 (Linux; Android 13; Razer Edge 5G) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36';
+
+    const agent = useragent.parse(source);
+
+    expect(agent.browser).toBe('Chrome');
+    expect(agent.version).toBe('122.0.0.0');
+    expect(agent.isEdge).toBe(false);
+    expect(agent.isChrome).toBe(true);
+  });
+
+  it.each([
+    [
+      'legacy Edge',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+        '(KHTML, like Gecko) Edge/18.19041',
+      '18.19041',
+    ],
+    [
+      'desktop Edge',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+        '(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.3595.53',
+      '142.0.3595.53',
+    ],
+    [
+      'Android Edge',
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 ' +
+        '(KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36 EdgA/142.0.3595.53',
+      '142.0.3595.53',
+    ],
+    [
+      'iOS Edge',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 ' +
+        '(KHTML, like Gecko) EdgiOS/142.0.3595.53 Mobile/15E148 Safari/604.1',
+      '142.0.3595.53',
+    ],
+  ])('detects %s product tokens as Edge', (_name, source, version) => {
+    const agent = useragent.parse(source);
+
+    expect(agent.browser).toBe('Edge');
+    expect(agent.version).toBe(version);
+    expect(agent.isEdge).toBe(true);
+    expect(agent.isChrome).toBe(false);
   });
 });

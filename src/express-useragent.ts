@@ -520,7 +520,7 @@ export class UserAgent {
 
   private readonly browsers: Record<string, RegExp> = {
     YaBrowser: /yabrowser|yowser/i,
-    Edge: /edge|edga|edgios|edg/i,
+    Edge: /\b(?:edge|edga|edgios|edg)\//i,
     Amaya: /amaya/i,
     Konqueror: /konqueror/i,
     Epiphany: /epiphany/i,
