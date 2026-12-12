@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.5 - 2026-12-11
+
+- Updated development dependencies and refreshed the lockfile.
+
 ## 2.2.3 - 2026-08-22
 
 - Detect headless Chrome. The list carried `chromeheadless`, which is the Karma

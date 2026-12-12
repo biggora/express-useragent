@@ -492,9 +492,12 @@ const readIOSDeviceOSMatch = (source: string, device: 'iPad' | 'iPhone'): string
 /** WebKit DuckDuckGo pattern: " Ddg/X.Y.Z" at end of UA string */
 const DUCKDUCKGO_WEBKIT_REGEXP = /\sDdg\/\d+(?:\.\d+)*$/;
 
+// User-Agent products are separated by HTTP whitespace. Match the entire product
+// so another product's name or version cannot be mistaken for Edge.
+const EDGE_PRODUCT_REGEXP = /(?:^|[ \t])(?:edge|edga|edgios|edg)\/([A-Za-z0-9_.-]+)(?=[ \t]|$)/i;
+
 export class UserAgent {
   private readonly versions: Record<string, RegExp> = {
-    Edge: /(?:edge|edga|edgios|edg)\/([A-Za-z0-9_.-]+)/i,
     Firefox: /(?:firefox|fxios)\/([A-Za-z0-9_.-]+)/i,
     IE: /msie\s(\d+(?:\.\d+)?)|trident\/\d+(?:\.\d+)?;[^)]*\brv:(\d+(?:\.\d+)?)/i,
     YaBrowser: /(?:yabrowser|yowser)\/([A-Za-z0-9_.-]+)/i,
@@ -520,7 +523,6 @@ export class UserAgent {
 
   private readonly browsers: Record<string, RegExp> = {
     YaBrowser: /yabrowser|yowser/i,
-    Edge: /\b(?:edge|edga|edgios|edg)\//i,
     Amaya: /amaya/i,
     Konqueror: /konqueror/i,
     Epiphany: /epiphany/i,
@@ -998,8 +1000,9 @@ export class UserAgent {
     this.Agent.source = source.trim();
     this.Agent.os = this.getOS(this.Agent.source);
     this.Agent.platform = this.getPlatform(this.Agent.source);
-    this.Agent.browser = this.getBrowser(this.Agent.source);
-    this.Agent.version = this.getBrowserVersion(this.Agent.source);
+    const edgeVersion = EDGE_PRODUCT_REGEXP.exec(this.Agent.source)?.[1];
+    this.Agent.browser = this.getBrowser(this.Agent.source, edgeVersion);
+    this.Agent.version = this.getBrowserVersion(this.Agent.source, edgeVersion);
     this.Agent.electronVersion = this.getElectronVersion(this.Agent.source);
     this.testBot();
     this.testSmartTV();
@@ -1015,7 +1018,7 @@ export class UserAgent {
     return this;
   }
 
-  private getBrowser(string: string): string {
+  private getBrowser(string: string, edgeVersion: string | undefined): string {
     const agent = this.Agent;
     if (this.browsers.YaBrowser.test(string)) {
       agent.isYaBrowser = true;
@@ -1025,7 +1028,7 @@ export class UserAgent {
       agent.isAlamoFire = true;
       return 'AlamoFire';
     }
-    if (this.browsers.Edge.test(string)) {
+    if (edgeVersion !== undefined) {
       agent.isEdge = true;
       return 'Edge';
     }
@@ -1126,13 +1129,13 @@ export class UserAgent {
     return 'unknown';
   }
 
-  private getBrowserVersion(string: string): string {
+  private getBrowserVersion(string: string, edgeVersion: string | undefined): string {
     const agent = this.Agent;
     const browser = agent.browser;
 
     switch (browser) {
       case 'Edge':
-        return readVersionAfterKnownProduct(string, ['edge', 'edga', 'edgios', 'edg']) ?? 'unknown';
+        return edgeVersion ?? 'unknown';
       case 'PhantomJS':
         return readVersionAfterKnownProduct(string, ['phantomjs']) ?? 'unknown';
       case 'YaBrowser':

@@ -199,6 +199,32 @@ describe('Bug #213: Motorola Edge device names not detected as Microsoft Edge', 
     expect(agent.isChrome).toBe(true);
   });
 
+  it('does not classify a hyphenated product name as Edge', () => {
+    const source =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Vendor-Edge/1.0';
+
+    const agent = useragent.parse(source);
+
+    expect(agent.browser).toBe('Chrome');
+    expect(agent.version).toBe('142.0.0.0');
+    expect(agent.isEdge).toBe(false);
+    expect(agent.isChrome).toBe(true);
+  });
+
+  it('reads the version from the matching Edge product token', () => {
+    const source =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36 MyEdg/9.9 EdgA/142.0.3595.53';
+
+    const agent = useragent.parse(source);
+
+    expect(agent.browser).toBe('Edge');
+    expect(agent.version).toBe('142.0.3595.53');
+    expect(agent.isEdge).toBe(true);
+    expect(agent.isChrome).toBe(false);
+  });
+
   it.each([
     [
       'legacy Edge',
