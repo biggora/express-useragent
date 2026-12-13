@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.6 - 2026-12-13
+
+- Fixed Edge browser detection and version parsing for complete Edge product tokens.
+- Added regression coverage for Motorola Edge user-agent detection.
+
 ## 2.2.5 - 2026-12-11
 
 - Updated development dependencies and refreshed the lockfile.
