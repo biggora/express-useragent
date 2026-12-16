@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.4.0 - 2026-12-16
+
 - Improved package metadata and docs for discoverability: new `description` and `keywords`, README sections for recipes, gotchas and an `Agent` field reference, and `llms.txt` shipped in the package.
 - CommonJS `require('express-useragent')` now returns the parser singleton, so v1-style `require('express-useragent').parse()` works. Existing access paths (`.default`, `.useragent`, `.useragentMiddleware`, destructuring) are preserved.
 - `homepage` in `package.json` now points to the project site.

@@ -1,7 +1,7 @@
 {
   "name": "express-useragent",
   "description": "User-agent parser for Node.js and browsers: browser, OS, device and bot detection, with Express middleware and TypeScript types",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "homepage": "https://biggora.github.io/express-useragent/",
   "repository": {
     "type": "git",
