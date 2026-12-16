@@ -1,0 +1,87 @@
+# express-useragent
+
+> User-agent parser for Node.js and browsers (TypeScript). Detects browser, OS, device/platform and bots from a user-agent string, with Express/Connect middleware (`req.useragent`) and a browser bundle. Node.js >= 18, MIT.
+
+## Install
+
+```bash
+npm install express-useragent
+```
+
+## Core API
+
+- `import useragent, { UserAgent, express } from 'express-useragent'` (ESM). In CommonJS, `require('express-useragent')` returns a namespace: `.express()`, `.UserAgent`, and the parser instance as `.useragent`.
+- `new UserAgent(options?)` creates a parser. `options` is `{ bots?: Array<string | RegExp>, replaceDefaultBots?: boolean, ignoreBots?: string[] }`.
+- `parser.parse(source: string): AgentDetails` returns a fresh result object each call.
+- `parser.hydrate(source)` and `parser.hydrateFromHeaders(source, headers)` fill `parser.Agent`; the latter also reads Client Hints (`sec-ch-ua*`) headers.
+- `parser.configure(options?)` replaces the bot options (no argument resets to defaults).
+- `useragent` (default export, also named export) is a shared `UserAgent` instance with `.express` and `.UserAgent` attached.
+- `express(options?)` (alias `useragentMiddleware`) returns Express middleware that sets `req.useragent` and `res.locals.useragent`.
+- Browser: `express-useragent/browser` or `express-useragent/browser/min` (IIFE bundles exposing globals `UserAgent` and `useragent`).
+
+## Recipes
+
+Express middleware:
+
+```ts
+import express from 'express';
+import useragent from 'express-useragent';
+
+const app = express();
+app.use(useragent.express());
+app.get('/', (req, res) => res.json({ browser: req.useragent?.browser, isBot: req.useragent?.isBot }));
+```
+
+Any framework (Fastify, Koa, Next.js, node:http): parse the header string.
+
+```ts
+import { UserAgent } from 'express-useragent';
+
+const parser = new UserAgent();
+const ua = parser.parse(request.headers['user-agent'] ?? ''); // Koa: ctx.get('user-agent'); Next.js: request.headers.get('user-agent') ?? ''
+const kind = ua.isBot ? 'bot' : ua.isTablet ? 'tablet' : ua.isMobile ? 'mobile' : 'desktop';
+```
+
+Bot name:
+
+```ts
+if (ua.isBot) console.log(ua.botName); // e.g. 'googlebot'
+```
+
+Custom bots and noisy built-ins:
+
+```ts
+const custom = new UserAgent({ bots: ['MyCompanyBot', /acme-scan\/\d/], ignoreBots: ['python'] });
+custom.parse('Mozilla/5.0 MyCompanyBot/1.0').botName; // 'mycompanybot'
+```
+
+Client Hints:
+
+```ts
+const agent = new UserAgent().hydrateFromHeaders(source, req.headers).Agent;
+agent.clientHints?.brands; // [{ brand, version }, ...] or null
+```
+
+## Agent fields
+
+- `browser`, `version`, `os`, `platform`, `source`: strings (`'unknown'` when undetected).
+- `isBot` (boolean), `botName` (lowercased match, `''` when none).
+- `isMobile` (phones and tablets), `isTablet` (also sets `isMobile`), `isDesktop` (false for bots and unrecognised clients).
+- `isChrome`, `isFirefox`, `isSafari`, `isEdge`, `isWindows`, `isMac`, `isLinux`, `isAndroid`, `isiPhone`, `isiPad`, `isSmartTV`.
+- `geoIp` (from `GEOIP*` headers, middleware only), `clientHints` (`ClientHints | null`), `isDuckDuckGo`.
+
+## Gotchas
+
+- v2 default export is a parser instance, not a middleware factory: use `useragent.express()`, not `useragent()`.
+- `isBot` is a heuristic on the user-agent string, not verification, and is spoofable. Some built-in entries are broad (`python`, `testing`, `insights`); disable with `ignoreBots`. For authoritative crawler checks use reverse DNS or published IP ranges.
+- `req.useragent` types come from a global `Express.Request` declaration merged when the package is imported.
+- The default `useragent` instance and `useragent.configure()` are process-wide shared state; configure once at startup or use your own `new UserAgent(options)`.
+- Do not mutate an options object after first use (compiled bot regexps are cached per object).
+- Only use trusted `RegExp` entries in `bots` (ReDoS risk).
+
+## Links
+
+- npm: https://www.npmjs.com/package/express-useragent
+- GitHub: https://github.com/biggora/express-useragent
+- Demo: https://biggora.github.io/express-useragent/
+- README: https://github.com/biggora/express-useragent#readme

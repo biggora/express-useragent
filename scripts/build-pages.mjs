@@ -65,6 +65,7 @@ async function buildPages() {
   await cp(docsDir, siteDir, { recursive: true });
   await mkdir(siteAssetsDir, { recursive: true });
   await cp(browserBundle, siteBundle);
+  await cp(path.join(repoRoot, 'llms.txt'), path.join(siteDir, 'llms.txt'));
 
   const hasIndex = await pathExists(path.join(siteDir, 'index.html'));
   if (!hasIndex) {

@@ -5,11 +5,24 @@
 
 # express-useragent
 
-Fast user-agent parser with first-class Express middleware and TypeScript typings. Works server-side in Node.js and in the browser via a lightweight IIFE bundle.
+User-agent parser for Node.js and browsers: browser, OS, device/platform and bot detection, with first-class Express middleware and TypeScript typings. Works server-side in Node.js and in the browser via a lightweight IIFE bundle.
 
 [Express UserAgent Demo](https://biggora.github.io/express-useragent/)
 
 > Requires Node.js 18 or newer.
+
+## When to use it
+
+Good fit:
+
+- You want browser, OS, device type and a bot/crawler flag from one dependency.
+- You use Express or Connect and want `req.useragent` populated by middleware.
+- You want a typed result (`AgentDetails`) and a browser bundle with the same API.
+
+Caveats:
+
+- `isBot` is a heuristic match on the user-agent string, not verification. UAs are trivially spoofable. To authenticate a crawler, use reverse DNS or the vendor's published IP ranges.
+- If you need a very detailed device database (exact phone models and similar), a dedicated device-detection parser may suit you better.
 
 ## Install
 
@@ -127,6 +140,80 @@ See more end-to-end demos under `examples/`:
 - `examples/server.ts` — Express middleware demo
 - `examples/http.ts` — raw Node HTTP sample
 
+## Recipes (task → code)
+
+Express middleware (ESM; for CommonJS see "ESM vs CJS at a glance"):
+
+```ts
+import express from 'express';
+import useragent from 'express-useragent';
+
+const app = express();
+app.use(useragent.express());
+
+app.get('/', (req, res) => {
+  res.json({ browser: req.useragent?.browser, isBot: req.useragent?.isBot });
+});
+```
+
+Any other framework: call `parse` on the `User-Agent` header string. It returns the agent snapshot.
+
+```ts
+import { UserAgent } from 'express-useragent';
+
+const parser = new UserAgent();
+
+parser.parse(request.headers['user-agent'] ?? ''); // Fastify
+parser.parse(ctx.get('user-agent')); // Koa
+parser.parse(request.headers.get('user-agent') ?? ''); // Next.js route handler
+parser.parse(req.headers['user-agent'] ?? ''); // plain node:http
+```
+
+Mobile, tablet or desktop (`isTablet` implies `isMobile`, so test it first):
+
+```ts
+const ua = parser.parse(source);
+const kind = ua.isBot ? 'bot' : ua.isTablet ? 'tablet' : ua.isMobile ? 'mobile' : 'desktop';
+```
+
+Bot flag and name:
+
+```ts
+const ua = parser.parse('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
+if (ua.isBot) console.log(ua.botName); // 'googlebot'
+```
+
+Add custom bots or drop noisy built-ins:
+
+```ts
+import useragent, { UserAgent } from 'express-useragent';
+
+const custom = new UserAgent({ bots: ['MyCompanyBot', /acme-scan\/\d/], ignoreBots: ['python'] });
+custom.parse('Mozilla/5.0 MyCompanyBot/1.0').botName; // 'mycompanybot'
+custom.parse('python-requests/2.31').isBot; // false
+
+// Or configure the shared default instance once at startup (replaces earlier options):
+useragent.configure({ bots: ['MyCompanyBot'] });
+```
+
+Client Hints (reads `sec-ch-ua*` request headers when present; the middleware already does this):
+
+```ts
+const agent = new UserAgent().hydrateFromHeaders(source, req.headers).Agent;
+agent.clientHints?.brands; // [{ brand: 'DuckDuckGo', version: '118' }, ...]
+agent.isDuckDuckGo; // true when the brand list contains DuckDuckGo
+```
+
+## Gotchas
+
+- v1 to v2: the default export is now a parser instance (with `.express` and `.UserAgent` attached), not a middleware factory. Use `useragent.express()`, not `useragent()`. See the migration notes above.
+- In CommonJS, `require('express-useragent')` returns a namespace object: `.express()` and `.UserAgent` work, but the parser instance is `.useragent` (`const { useragent } = require('express-useragent')`).
+- `req.useragent` is typed through a global `Express.Request` declaration that is merged when the package is imported. Import `express-useragent` somewhere in your program (the middleware setup does this).
+- `isBot` is a heuristic, spoofable, and some built-in entries are broad (`python`, `testing`, `insights`). Disable them with `ignoreBots` if they cause false positives.
+- The default `useragent` instance and `useragent.configure()` are process-wide shared state. Configure once at startup, or use your own `new UserAgent(options)`.
+- `parse()` returns a fresh object on every call. Nothing is cached between calls, so memoize by user-agent string yourself if you parse the same strings repeatedly.
+- Requires Node.js 18 or newer.
+
 ## API Highlights
 
 - `new UserAgent()` — build a fresh parser instance.
@@ -148,6 +235,30 @@ Sample payload:
   "source": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)..."
 }
 ```
+
+### Agent fields
+
+The most useful fields of `AgentDetails`. Undetected `browser`, `version`, `os` and `platform` are the string `'unknown'`.
+
+| Field         | Type                              | Meaning                                                                | Example                      |
+| ------------- | --------------------------------- | ---------------------------------------------------------------------- | ---------------------------- |
+| `browser`     | `string`                          | Browser or client name                                                 | `'Chrome'`, `'curl'`         |
+| `version`     | `string \| number`                | Browser version                                                        | `'118.0.0.0'`                |
+| `os`          | `string`                          | Operating system                                                       | `'Windows 10.0'`             |
+| `platform`    | `string`                          | Device or platform family                                              | `'Apple Mac'`, `'Android'`   |
+| `source`      | `string`                          | The trimmed user-agent string that was parsed                          | `'Mozilla/5.0 (...)'`        |
+| `isBot`       | `boolean`                         | Matched the bot list or bot heuristic (not verification)               | `true`                       |
+| `botName`     | `string`                          | Lowercased match, `''` when not a bot                                  | `'googlebot'`                |
+| `isMobile`    | `boolean`                         | Phone or tablet                                                        | `true`                       |
+| `isTablet`    | `boolean`                         | Tablet (also sets `isMobile`)                                          | `true`                       |
+| `isDesktop`   | `boolean`                         | Desktop browser (`false` for bots and unrecognised clients)            | `true`                       |
+| `isChrome`, `isFirefox`, `isSafari`, `isEdge` | `boolean` | Browser flags                                                  | `true`                       |
+| `isWindows`, `isMac`, `isLinux`, `isAndroid`, `isiPhone`, `isiPad` | `boolean` | OS and device flags                                | `true`                       |
+| `isSmartTV`   | `boolean`                         | Smart TV client                                                        | `false`                      |
+| `geoIp`       | `Record<string, string \| string[]>` | `GEOIP*` request headers (middleware only)          | `{ geoip_country_code: 'LV' }` |
+| `clientHints` | `ClientHints \| null`             | Parsed `sec-ch-ua*` headers (`hydrateFromHeaders` and middleware only) | `null`                       |
+
+The full list is in the [`AgentDetails` interface](https://github.com/biggora/express-useragent/blob/master/src/express-useragent.ts) (also shipped as `dist/index.d.ts`).
 
 ### Custom bots
 

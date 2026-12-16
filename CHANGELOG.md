@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improved package metadata and docs for discoverability: new `description` and `keywords`, README sections for recipes, gotchas and an `Agent` field reference, and `llms.txt` shipped in the package.
+
 ## 2.3.0 - 2026-12-16
 
 - Added configurable bot detection: `new UserAgent({ bots, replaceDefaultBots, ignoreBots })`

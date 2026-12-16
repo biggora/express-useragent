@@ -1,6 +1,6 @@
 {
   "name": "express-useragent",
-  "description": "JS Library & ExpressJS user-agent middleware exposing",
+  "description": "User-agent parser for Node.js and browsers: browser, OS, device and bot detection, with Express middleware and TypeScript types",
   "version": "2.3.0",
   "homepage": "https://github.com/biggora/express-useragent/",
   "repository": {
@@ -51,13 +51,21 @@
     }
   ],
   "keywords": [
+    "user-agent",
     "useragent",
-    "connect",
+    "user-agent-parser",
+    "ua-parser",
+    "bot-detection",
+    "crawler-detection",
+    "device-detection",
+    "browser-detection",
+    "platform-detection",
+    "client-hints",
     "express",
-    "trinte",
-    "browser",
-    "compound",
-    "middleware"
+    "express-middleware",
+    "middleware",
+    "connect",
+    "typescript"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -88,7 +96,8 @@
     "dist",
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "llms.txt"
   ],
   "exports": {
     ".": {
