@@ -127,6 +127,61 @@ const BOTS = [
 ] as const;
 
 const IS_BOT_REGEXP = new RegExp(`(${BOTS.join('|')})`, 'i');
+
+export interface UserAgentOptions {
+  /** Extra bot identifiers; strings match literally, RegExp sources are used as-is (flags ignored). */
+  bots?: Array<string | RegExp>;
+  /** When true, only `bots` are used and the built-in list is dropped. */
+  replaceDefaultBots?: boolean;
+  /** Built-in bot entries to disable, matched case-insensitively against the entry text (e.g. 'python'). */
+  ignoreBots?: string[];
+}
+
+const NEVER_MATCH_REGEXP = new RegExp('(?!)', 'i');
+const BOT_REGEXP_CACHE = new WeakMap<UserAgentOptions, RegExp>();
+
+export const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const buildBotRegExpUncached = (options: UserAgentOptions): RegExp => {
+  const { bots = [], replaceDefaultBots = false, ignoreBots = [] } = options;
+
+  const custom: string[] = [];
+  bots.forEach((bot) => {
+    if (typeof bot === 'string') {
+      if (bot) custom.push(escapeRegExp(bot));
+    } else if (bot instanceof RegExp) {
+      if (bot.source && bot.source !== '(?:)') custom.push(bot.source);
+    } else {
+      throw new TypeError('UserAgent option "bots" entries must be strings or RegExp instances');
+    }
+  });
+
+  const ignored = new Set<string>();
+  ignoreBots.forEach((name) => {
+    if (typeof name !== 'string') {
+      throw new TypeError('UserAgent option "ignoreBots" entries must be strings');
+    }
+    if (name) ignored.add(name.toLowerCase());
+  });
+
+  if (!custom.length && !ignored.size && !replaceDefaultBots) {
+    return IS_BOT_REGEXP;
+  }
+
+  const builtIn = replaceDefaultBots ? [] : BOTS.filter((bot) => !ignored.has(bot.toLowerCase()));
+  const entries = [...custom, ...builtIn];
+  return entries.length ? new RegExp(`(${entries.join('|')})`, 'i') : NEVER_MATCH_REGEXP;
+};
+
+/** Builds (and caches per options object) the bot-detection regexp; capture group 1 is the whole match. */
+export const buildBotRegExp = (options?: UserAgentOptions): RegExp => {
+  if (!options) return IS_BOT_REGEXP;
+  const cached = BOT_REGEXP_CACHE.get(options);
+  if (cached) return cached;
+  const built = buildBotRegExpUncached(options);
+  BOT_REGEXP_CACHE.set(options, built);
+  return built;
+};
 const SILK_REGEXP = /silk/i;
 const SILK_ACCELERATED_REGEXP = /Silk-Accelerated=true/i;
 const SMART_TV_REGEXP = /smart-tv|smarttv|googletv|appletv|hbbtv|pov_tv|netcast.tv/i;
@@ -613,8 +668,22 @@ export class UserAgent {
 
   public Agent: AgentDetails;
 
-  constructor() {
+  public options?: UserAgentOptions;
+
+  private botRegExp: RegExp;
+
+  constructor(options?: UserAgentOptions) {
+    this.options = options;
+    this.botRegExp = buildBotRegExp(options);
     this.Agent = createDefaultAgent();
+  }
+
+  /** Replace this instance's bot options (omit/undefined resets to defaults). Throws TypeError on invalid options and leaves the current configuration untouched. */
+  public configure(options?: UserAgentOptions): this {
+    const botRegExp = buildBotRegExp(options); // validate first
+    this.options = options;
+    this.botRegExp = botRegExp;
+    return this;
   }
 
   public reset(): this {
@@ -789,7 +858,7 @@ export class UserAgent {
 
   public testBot(): void {
     const source = this.Agent.source.toLowerCase();
-    const match = IS_BOT_REGEXP.exec(source);
+    const match = this.botRegExp.exec(source);
 
     if (match) {
       const botIdentifier = match[1];
@@ -980,7 +1049,7 @@ export class UserAgent {
   }
 
   public parse(source: string): AgentDetails {
-    return new UserAgent().hydrate(source).Agent;
+    return new UserAgent(this.options).hydrate(source).Agent;
   }
 
   /**

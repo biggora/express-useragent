@@ -149,6 +149,63 @@ Sample payload:
 }
 ```
 
+### Custom bots
+
+Bot detection can be tuned per parser instance. Pass options to `new UserAgent(options)` or to the middleware factory (`express(options)` / `useragent.express(options)`).
+
+| Option               | Type                   | Description                                                                                         |
+| -------------------- | ---------------------- | --------------------------------------------------------------------------------------------------- |
+| `bots`               | `Array<string/RegExp>` | Extra bot identifiers. Checked before the built-in list, so `botName` is the custom match, lowercased. |
+| `replaceDefaultBots` | `boolean`              | When `true`, only `bots` are used and the built-in list is dropped. Default `false`.                |
+| `ignoreBots`         | `string[]`             | Built-in entries to disable, by their exact entry text (e.g. `'python'`, `'testing'`, `'insights'`). |
+
+Strings match literally as case-insensitive substrings. `RegExp` entries contribute only their `.source` (flags are ignored) and are matched against the lowercased user-agent. Empty strings are skipped; other entry types throw a `TypeError`.
+
+```ts
+import { UserAgent } from 'express-useragent';
+
+// Extend the built-in list with a string and a RegExp.
+const parser = new UserAgent({ bots: ['MyCompanyBot', /acme-scan\/\d/] });
+parser.parse('Mozilla/5.0 MyCompanyBot/1.0').botName; // 'mycompanybot'
+
+// Disable a noisy built-in entry.
+const quiet = new UserAgent({ ignoreBots: ['python'] });
+
+// Middleware.
+import express from 'express';
+import { express as useragent } from 'express-useragent';
+
+const app = express();
+app.use(useragent({ bots: ['MyCompanyBot'] }));
+```
+
+Notes:
+
+- `parse()` on a configured instance keeps its options.
+- Unknown non-Mozilla clients containing `bot` are still flagged by the built-in heuristic.
+- Only use trusted `RegExp` patterns; complex or untrusted patterns can cause catastrophic backtracking (ReDoS).
+- Options objects are compiled once and cached. Do not mutate an options object after first use; create a new one instead (this applies to `configure()` too).
+
+#### Configuring the default instance
+
+The default `useragent` instance can be configured with `configure(options)`. `express()` called without arguments reads the default instance's options on each request, so it also follows later `configure()` calls.
+
+```ts
+import express from 'express';
+import useragent from 'express-useragent';
+
+useragent.configure({ bots: ['MyCompanyBot'], ignoreBots: ['python'] });
+
+const app = express();
+app.use(useragent.express());
+```
+
+- `configure(options)` replaces the current bot options; it does not merge with earlier ones. It returns the instance.
+- `configure()` with no argument resets to the built-in defaults.
+- Invalid options throw a `TypeError` and leave the current configuration unchanged.
+- `express(options)` with explicit options always takes precedence over the default instance.
+- The configuration is process-wide shared state. Configure once at startup, before handling requests.
+
 ## Browser Usage
 
 The build exports drop-in browser bundles under `dist/browser/`:
