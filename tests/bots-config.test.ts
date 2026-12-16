@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
 import useragent, { UserAgent, express } from '../src/index';
+import type { AgentDetails } from '../src/index';
 
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 const CHROME =
@@ -120,7 +121,9 @@ describe('bot detection options', () => {
   describe('express middleware', () => {
     const run = (middleware: ReturnType<typeof express>, source: string) => {
       const req = { headers: { 'user-agent': source } } as unknown as Request;
-      const res = { locals: {} } as unknown as Response;
+      const res = { locals: {} } as unknown as Response & {
+        locals: { useragent?: AgentDetails };
+      };
       const next = vi.fn() as unknown as NextFunction;
       middleware(req, res, next);
       return { req, res, next };
@@ -133,7 +136,7 @@ describe('bot detection options', () => {
       );
       expect(req.useragent?.isBot).toBe(true);
       expect(req.useragent?.botName).toBe('mycompanybot');
-      expect(res.locals.useragent.isBot).toBe(true);
+      expect(res.locals.useragent?.isBot).toBe(true);
       expect(next).toHaveBeenCalledTimes(1);
     });
 
