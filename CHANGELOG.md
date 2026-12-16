@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.3.0 - 2026-12-16
+
 - Added configurable bot detection: `new UserAgent({ bots, replaceDefaultBots, ignoreBots })`
   and `express(options)` accept extra bot identifiers (strings or `RegExp`), can replace
   the built-in list, or can disable noisy built-in entries. The default instance is
