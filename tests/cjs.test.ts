@@ -1,13 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createRequire } from 'module';
 import useragent, { UserAgent, express as esmExpress } from '../src/index';
 
-type CommonJsModule = {
+type CommonJsModule = typeof useragent & {
   default: typeof useragent;
   useragent: typeof useragent;
   UserAgent: typeof UserAgent;
   express: typeof esmExpress;
   useragentMiddleware: typeof esmExpress;
+  __esModule: boolean;
 };
 
 const requireModule = createRequire(__filename);
@@ -17,6 +18,10 @@ const SAMPLE_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 describe('CommonJS build', () => {
+  afterEach(() => {
+    commonJsBuild.configure();
+  });
+
   it('exposes the expected export surface', () => {
     expect(commonJsBuild).toBeDefined();
     expect(commonJsBuild.default).toBeDefined();
@@ -26,6 +31,39 @@ describe('CommonJS build', () => {
     expect(typeof commonJsBuild.useragent.parse).toBe('function');
     expect(typeof commonJsBuild.UserAgent).toBe('function');
     expect(commonJsBuild.useragentMiddleware).toBe(commonJsBuild.express);
+  });
+
+  it('is the parser singleton itself (v1 compatible)', () => {
+    expect(commonJsBuild).toBe(commonJsBuild.useragent);
+    expect(commonJsBuild).toBe(commonJsBuild.default);
+    expect(typeof commonJsBuild.parse).toBe('function');
+    expect(commonJsBuild.parse(SAMPLE_UA)).toEqual(commonJsBuild.useragent.parse(SAMPLE_UA));
+    expect(commonJsBuild.parse(SAMPLE_UA)).toEqual(useragent.parse(SAMPLE_UA));
+  });
+
+  it('keeps the aliases non-enumerable', () => {
+    const keys = Object.keys(commonJsBuild);
+    for (const alias of ['default', 'useragent', 'useragentMiddleware', '__esModule']) {
+      expect(keys).not.toContain(alias);
+    }
+    expect(keys).toEqual(expect.arrayContaining(['express', 'UserAgent']));
+    expect(() => JSON.stringify(commonJsBuild)).not.toThrow();
+  });
+
+  it('flags __esModule and supports destructuring', () => {
+    expect(commonJsBuild.__esModule).toBe(true);
+    const { useragent: destructured, UserAgent: Parser, express } = commonJsBuild;
+    expect(destructured).toBe(commonJsBuild);
+    expect(Parser).toBe(commonJsBuild.UserAgent);
+    expect(typeof express).toBe('function');
+  });
+
+  it('shares configuration between the module and its aliases', () => {
+    const ua = 'Mozilla/5.0 x-cjs/1.0';
+    expect(commonJsBuild.parse(ua).isBot).toBe(false);
+    commonJsBuild.configure({ bots: ['x-cjs'] });
+    expect(commonJsBuild.parse(ua).isBot).toBeTruthy();
+    expect(commonJsBuild.useragent.parse(ua).isBot).toBeTruthy();
   });
 
   it('parses user agents identically to the ESM source', () => {

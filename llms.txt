@@ -10,7 +10,7 @@ npm install express-useragent
 
 ## Core API
 
-- `import useragent, { UserAgent, express } from 'express-useragent'` (ESM). In CommonJS, `require('express-useragent')` returns a namespace: `.express()`, `.UserAgent`, and the parser instance as `.useragent`.
+- `import useragent, { UserAgent, express } from 'express-useragent'` (ESM). In CommonJS, `require('express-useragent')` is the parser instance itself (v1-compatible): `.parse()`, `.configure()`, `.express()`, `.UserAgent` work directly; `.default`, `.useragent`, `.useragentMiddleware` and destructuring also work. TypeScript typings for `import x = require()` still show the namespace shape.
 - `new UserAgent(options?)` creates a parser. `options` is `{ bots?: Array<string | RegExp>, replaceDefaultBots?: boolean, ignoreBots?: string[] }`.
 - `parser.parse(source: string): AgentDetails` returns a fresh result object each call.
 - `parser.hydrate(source)` and `parser.hydrateFromHeaders(source, headers)` fill `parser.Agent`; the latter also reads Client Hints (`sec-ch-ua*`) headers.
@@ -74,6 +74,7 @@ agent.clientHints?.brands; // [{ brand, version }, ...] or null
 
 - v2 default export is a parser instance, not a middleware factory: use `useragent.express()`, not `useragent()`.
 - `isBot` is a heuristic on the user-agent string, not verification, and is spoofable. Some built-in entries are broad (`python`, `testing`, `insights`); disable with `ignoreBots`. For authoritative crawler checks use reverse DNS or published IP ranges.
+- Smart TV user agents report `isDesktop: true` and `isSmartTV: true`; check `isSmartTV` before `isDesktop`.
 - `req.useragent` types come from a global `Express.Request` declaration merged when the package is imported.
 - The default `useragent` instance and `useragent.configure()` are process-wide shared state; configure once at startup or use your own `new UserAgent(options)`.
 - Do not mutate an options object after first use (compiled bot regexps are cached per object).

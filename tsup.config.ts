@@ -16,6 +16,29 @@ export default defineConfig([
         js: format === 'esm' ? '.mjs' : '.cjs',
       };
     },
+    // CJS: make require('express-useragent') return the parser singleton (v1 compatible).
+    // Aliases are non-enumerable so the instance stays clean for JSON/Object.keys.
+    esbuildOptions(options, { format }) {
+      if (format === 'cjs') {
+        options.footer = {
+          js: [
+            '{',
+            '  const parser = module.exports.default;',
+            '  const aliases = {',
+            '    default: parser,',
+            '    useragent: parser,',
+            '    useragentMiddleware: parser.express,',
+            '    __esModule: true,',
+            '  };',
+            '  for (const [key, value] of Object.entries(aliases)) {',
+            '    Object.defineProperty(parser, key, { value });',
+            '  }',
+            '  module.exports = parser;',
+            '}',
+          ].join('\n'),
+        };
+      }
+    },
   },
   {
     entry: {

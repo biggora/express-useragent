@@ -89,7 +89,7 @@ app.get('/', (req, res) => {
 app.listen(3000);
 ```
 
-CommonJS (require) still supports the default export pattern used in older examples:
+In CommonJS, `require('express-useragent')` returns the parser instance itself, as in v1:
 
 ```js
 const express = require('express');
@@ -122,11 +122,16 @@ app.listen(3000);
     import * as useragent from 'express-useragent';
     app.use(useragent.express());
     ```
-- CommonJS (require):
+- CommonJS (require): the module is the parser instance, so `.parse`, `.hydrate`, `.configure`, `.express` and `.UserAgent` are available directly.
   ```js
   const useragent = require('express-useragent');
   app.use(useragent.express());
+  useragent.parse(ua).browser;
+  useragent.configure({ ignoreBots: ['python'] });
+
+  const { UserAgent, express } = require('express-useragent'); // destructuring also works
   ```
+  `.default`, `.useragent` and `.useragentMiddleware` remain available for existing code.
 
 ### Migrating from v1.x to v2.x
 
@@ -134,7 +139,7 @@ app.listen(3000);
 - In v2.x, the default export is a parser instance (for direct parsing). The Express middleware is provided as a named export `express` (and alias `useragentMiddleware`). Use one of:
   - `import { express as useragent } from 'express-useragent'` → `app.use(useragent())`
   - `import * as useragent from 'express-useragent'` → `app.use(useragent.express())`
-- CommonJS `require('express-useragent').express()` continues to work unchanged.
+- CommonJS `require('express-useragent').parse(...)` and `.express()` work as in v1; only the ESM default-import semantics changed.
 
 See more end-to-end demos under `examples/`:
 - `examples/server.ts` — Express middleware demo
@@ -207,7 +212,8 @@ agent.isDuckDuckGo; // true when the brand list contains DuckDuckGo
 ## Gotchas
 
 - v1 to v2: the default export is now a parser instance (with `.express` and `.UserAgent` attached), not a middleware factory. Use `useragent.express()`, not `useragent()`. See the migration notes above.
-- In CommonJS, `require('express-useragent')` returns a namespace object: `.express()` and `.UserAgent` work, but the parser instance is `.useragent` (`const { useragent } = require('express-useragent')`).
+- In CommonJS, `require('express-useragent')` is the parser instance at runtime. TypeScript typings for `import x = require('express-useragent')` still describe the module namespace shape; in TypeScript prefer `import useragent from 'express-useragent'` (with `esModuleInterop`) or named imports.
+- Smart TV user agents report `isDesktop: true` and `isSmartTV: true`. Check `isSmartTV` before `isDesktop`.
 - `req.useragent` is typed through a global `Express.Request` declaration that is merged when the package is imported. Import `express-useragent` somewhere in your program (the middleware setup does this).
 - `isBot` is a heuristic, spoofable, and some built-in entries are broad (`python`, `testing`, `insights`). Disable them with `ignoreBots` if they cause false positives.
 - The default `useragent` instance and `useragent.configure()` are process-wide shared state. Configure once at startup, or use your own `new UserAgent(options)`.
