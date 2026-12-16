@@ -1,9 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { IncomingHttpHeaders } from 'http';
-import { UserAgent } from './express-useragent';
-import type { AgentDetails } from './express-useragent';
+import { UserAgent, buildBotRegExp } from './express-useragent';
+import type { AgentDetails, UserAgentOptions } from './express-useragent';
 
-export type { AgentDetails, HeadersLike, ClientHints, ClientHintBrand } from './express-useragent';
+export type {
+  AgentDetails,
+  HeadersLike,
+  ClientHints,
+  ClientHintBrand,
+  UserAgentOptions,
+} from './express-useragent';
 export { UserAgent } from './express-useragent';
 
 // Declaration merging for Express Request
@@ -26,7 +32,9 @@ export const useragent = new UserAgent();
 
 export type UserAgentMiddleware = (req: Request, res: Response, next: NextFunction) => void;
 
-export const express = (): UserAgentMiddleware => {
+export const express = (options?: UserAgentOptions): UserAgentMiddleware => {
+  // Validate eagerly and warm the per-options regexp cache so requests never rebuild it
+  buildBotRegExp(options);
   return (req: UserAgentAugmentedRequest, res: Response, next: NextFunction) => {
     const headers = req.headers || {};
     const resolveHeader = (value: string | string[] | undefined): string => {
@@ -40,7 +48,7 @@ export const express = (): UserAgentMiddleware => {
     const ucHeader = resolveHeader(headers['x-ucbrowser-ua']);
     const source = (ucHeader || uaHeader || 'unknown').trim() || 'unknown';
 
-    const parser = new UserAgent().hydrateFromHeaders(source, headers);
+    const parser = new UserAgent(options ?? useragent.options).hydrateFromHeaders(source, headers);
     parser.testNginxGeoIP(headers);
     // middleware duplicates tests to match legacy behaviour
     parser.testBot();

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Added configurable bot detection: `new UserAgent({ bots, replaceDefaultBots, ignoreBots })`
+  and `express(options)` accept extra bot identifiers (strings or `RegExp`), can replace
+  the built-in list, or can disable noisy built-in entries. The default instance is
+  configured with `useragent.configure(options)` (replaces, not merges; no argument
+  resets), and `express()` without arguments follows it at request time. Explicit
+  `express(options)` still takes precedence. Default behaviour is unchanged when no
+  options are passed.
+
 ## 2.2.6 - 2026-12-13
 
 - Fixed Edge browser detection and version parsing for complete Edge product tokens.
