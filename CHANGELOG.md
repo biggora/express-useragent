@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.4.1 - 2026-12-21
+
+- Synchronized dependency ranges and refreshed the lockfile.
+
 ## 2.4.0 - 2026-12-16
 
 - Improved package metadata and docs for discoverability: new `description` and `keywords`, README sections for recipes, gotchas and an `Agent` field reference, and `llms.txt` shipped in the package.
