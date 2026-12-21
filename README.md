@@ -220,7 +220,7 @@ agent.isDuckDuckGo; // true when the brand list contains DuckDuckGo
 - `parse()` returns a fresh object on every call. Nothing is cached between calls, so memoize by user-agent string yourself if you parse the same strings repeatedly.
 - Requires Node.js 18 or newer.
 
-## API Highlights
+## API Reference
 
 - `new UserAgent()` — build a fresh parser instance.
 - `useragent.parse(source)` — quick parse returning the agent snapshot.
